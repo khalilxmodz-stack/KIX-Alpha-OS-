@@ -7,8 +7,7 @@ if [ "$#" -ne 1 ]; then
 fi
 
 DEST_DIR=$1
-ARCHIVE_NAME="zulu8.98.0.201-ca-jre8.0.514-linux_i686.tar.gz"
-API_URL="https://api.azul.com/metadata/v1/zulu/packages/?java_version=8.0.514&os=linux&archive_type=tar.gz&java_package_type=jre&release_status=ga&availability_types=CA&page=1&page_size=100"
+API_URL="https://api.azul.com/metadata/v1/zulu/packages/?java_version=8&os=linux_glibc&arch=i686&java_package_type=jre&archive_type=tar.gz&release_status=ga&availability_types=CA&latest=true&page=1&page_size=100"
 
 for command in curl jq tar sha256sum; do
     command -v "$command" >/dev/null 2>&1 || {
@@ -21,17 +20,26 @@ WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT HUP INT TERM
 
 METADATA="$WORK_DIR/zulu-metadata.json"
-ARCHIVE="$WORK_DIR/$ARCHIVE_NAME"
+ARCHIVE="$WORK_DIR/zulu-jre.tar.gz"
 EXTRACT_DIR="$WORK_DIR/unpacked"
 
-echo "KIX: locating the pinned 32-bit Zulu JRE package..."
+echo "KIX: asking Azul for the latest GA Java 8 Linux i686 glibc JRE..."
 curl --fail --location --silent --show-error "$API_URL" -o "$METADATA"
 
-PACKAGE=$(jq -cer --arg name "$ARCHIVE_NAME" '
-    [.[] | select(.name == $name)][0]
-    | select(.download_url != null and .sha256_hash != null)
-' "$METADATA")
+PACKAGE=$(jq -cer '
+    [
+      .[]
+      | select(.name | endswith("linux_i686.tar.gz"))
+      | select(.download_url != null and .sha256_hash != null)
+    ][0] // empty
+' "$METADATA") || {
+    echo "KIX: Azul returned no Java 8 i686 glibc JRE tarball." >&2
+    echo "KIX: available package names from the response:" >&2
+    jq -r '.[].name // empty' "$METADATA" 2>/dev/null | head -n 30 >&2 || true
+    exit 1
+}
 
+ARCHIVE_NAME=$(printf '%s' "$PACKAGE" | jq -r '.name')
 DOWNLOAD_URL=$(printf '%s' "$PACKAGE" | jq -r '.download_url')
 EXPECTED_SHA256=$(printf '%s' "$PACKAGE" | jq -r '.sha256_hash')
 
@@ -87,5 +95,5 @@ if [ ! -x "$DEST_DIR/bin/java" ] || [ ! -s "$DEST_DIR/lib/rt.jar" ]; then
     exit 1
 fi
 
-echo "KIX: verified and staged Azul Zulu Java 8 x86 JRE."
+echo "KIX: verified SHA-256 and staged $ARCHIVE_NAME."
 echo "KIX: runtime directory: $DEST_DIR"

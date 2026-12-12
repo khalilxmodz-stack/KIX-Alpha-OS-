@@ -14,7 +14,7 @@ Build a USB-bootable, offline game appliance for very old computers:
 - **Graphics target:** no dedicated 3D GPU; render with the CPU where possible.
 - **Boot target:** legacy BIOS from USB.
 - **Network:** intentionally omitted from the product design.
-- **Java runtime:** Azul Zulu Community JRE 8, Linux x86 32-bit.
+- **Java runtime:** Azul Zulu Community JRE 8, Linux i686 / 32-bit glibc.
 - **Native interface:** JNI and 32-bit C libraries.
 - **Graphics:** Xorg framebuffer, Mesa OpenGL/GLX, Gallium softpipe software rendering.
 - **System base:** minimal Linux kernel and root filesystem assembled with Buildroot.
@@ -29,7 +29,7 @@ The project accepts very low frame rates as an engineering trade-off. Five FPS i
 
 Integration code added in this milestone:
 
-- Azul Zulu Community Java 8 x86 JRE is fetched during the build and its SHA-256 is verified using the Azul Metadata API.
+- Azul Zulu Community Java 8 x86 JRE is fetched during the build. The Metadata API selects the latest GA Java 8 Linux i686 glibc JRE and supplies the SHA-256 value, which is verified before extraction.
 - A Buildroot external package cross-compiles a native 32-bit JNI library.
 - A Java 8 test class loads the native library and calls a method implemented in C.
 - Xorg is configured to use the VESA framebuffer and evdev input.
@@ -97,7 +97,7 @@ The image is a raw MBR disk image for legacy BIOS. Use a USB imaging tool such a
 
 ## Java and native libraries
 
-The build stages Azul Zulu Community Java 8 for Linux x86 32-bit. Its package filename is pinned and the SHA-256 value is obtained from Azul's Metadata API and checked before extraction. The runtime itself is not committed as a large binary.
+The build stages Azul Zulu Community Java 8 for Linux i686 with glibc. The Metadata API selects the latest GA JRE package for Java 8 and the target architecture, returns its direct download URL and SHA-256 value, and the build verifies that checksum before extraction. The runtime itself is not committed as a large binary.
 
 The JNI smoke test verifies that:
 

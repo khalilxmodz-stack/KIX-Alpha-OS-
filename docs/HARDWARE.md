@@ -14,7 +14,7 @@
 
 ## Java runtime
 
-KIX stages Azul Zulu Community Java 8 for Linux x86 32-bit. The build script pins the archive filename and retrieves its official SHA-256 value from Azul's Metadata API before downloading and verifying it.
+KIX stages Azul Zulu Community Java 8 for Linux i686 with glibc. The build queries Azul's Metadata API for the latest GA JRE in the Java 8 line for the Linux i686 architecture, retrieves its SHA-256 value and verifies the downloaded archive before staging it.
 
 Minecraft Alpha 1.2.6 is an old Java game. Java 8 is selected as a later compatible runtime generation; compatibility still needs to be checked with the exact game client and its original LWJGL native libraries.
 
