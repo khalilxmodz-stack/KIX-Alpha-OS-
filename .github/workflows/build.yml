@@ -17,6 +17,14 @@ jobs:
     timeout-minutes: 120
 
     steps:
+      - name: Set up swap for Buildroot
+        run: |
+          sudo fallocate -l 4G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+
       - name: Check out KIX Alpha OS
         uses: actions/checkout@v4
 
@@ -49,8 +57,9 @@ jobs:
       - name: Verify USB image
         run: |
           test -s output/images/kix-alpha-os.img
+          test -s output/images/rootfs.cpio.gz
           file output/images/kix-alpha-os.img
-          ls -lh output/images/kix-alpha-os.img output/images/bzImage output/images/rootfs.ext4
+          ls -lh output/images/kix-alpha-os.img output/images/bzImage output/images/rootfs.cpio.gz output/images/rootfs.ext4
 
       - name: Smoke test BIOS boot in QEMU
         shell: bash
@@ -85,6 +94,7 @@ jobs:
           path: |
             output/images/kix-alpha-os.img
             output/images/bzImage
+            output/images/rootfs.cpio.gz
             output/images/rootfs.ext4
           if-no-files-found: error
           retention-days: 14

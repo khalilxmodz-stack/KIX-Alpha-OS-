@@ -25,13 +25,13 @@ The project accepts very low frame rates as an engineering trade-off. Five FPS i
 
 **Development milestone 0.1 — boot foundation.**
 
-This repository currently prepares the first minimal bootable system:
+This repository prepares the first minimal bootable system:
 
 - 32-bit x86 Buildroot configuration tuned for Pentium 4.
 - Linux kernel configuration for legacy PC, USB input/storage, audio, and VESA framebuffer.
-- GRUB 2 MBR boot layout and a raw USB disk image.
-- A compressed initramfs linked into the kernel, so the initial OS can start from RAM.
-- An ext4 partition that contains the kernel and boot files.
+- GRUB 2 BIOS MBR boot layout and a raw USB disk image.
+- A compressed CPIO initramfs loaded by GRUB from the USB drive into RAM at boot.
+- An ext4 USB partition containing the kernel, GRUB configuration, and initramfs file.
 - A small KIX text launcher with diagnostics and power controls.
 - GitHub Actions build and QEMU BIOS boot smoke test.
 
@@ -50,7 +50,7 @@ JNI + legacy LWJGL native libraries
               |
 Mesa software OpenGL + audio/input services
               |
-Minimal KIX userland
+Minimal KIX userland (loaded into RAM)
               |
 Linux kernel + BIOS / USB / VGA-compatible hardware
 ~~~
@@ -94,6 +94,7 @@ The image is a raw MBR disk image for legacy BIOS. Use a USB imaging tool such a
 - The first milestone uses the VESA framebuffer for a basic display and software-only console UI.
 - The Minecraft graphics milestone will evaluate Mesa's CPU software rasterizers. A software renderer can be very slow on Pentium 4; no FPS is promised.
 - A 2 GiB machine needs careful memory budgeting. The future launcher will use a conservative Java heap limit and leave memory for the kernel, graphics stack, and game.
+- The core system is loaded from a compressed initramfs into RAM, so root boot does not depend on the USB device being assigned a particular Linux disk name.
 
 See docs/HARDWARE.md and docs/ROADMAP.md.
 
@@ -108,5 +109,7 @@ Minecraft game JARs, assets, sounds, Java distributions, and third-party native 
 سيستخدم Linux في الخلفية لتشغيل النواة وتعريفات العتاد، لكن المستخدم لن يرى سطح مكتب Linux أو أدواته المعتادة. ستظهر له واجهة KIX خفيفة ومشغل اللعبة فقط.
 
 نستهدف جهازاً قديماً بمعالج Intel Pentium 4 ‏32-bit وذاكرة RAM بحجم 2GB، مع الإقلاع من USB باستخدام BIOS Legacy. لا نعتمد على بطاقة رسومية منفصلة؛ الهدف هو تنفيذ الرسم ثلاثي الأبعاد على المعالج باستخدام Software Rendering، حتى لو كان الأداء منخفضاً جداً. يجب مع ذلك وجود مخرج عرض VGA أو framebuffer فعلي.
+
+سيحمّل GRUB النواة وملف initramfs مضغوطاً من USB، ثم يعمل نظام KIX الأساسي من الذاكرة، دون الاعتماد على تسمية القرص مثل /dev/sda.
 
 **الحالة الحالية:** نعمل على أساس الإقلاع الأول. لم يتم دمج Java وJNI وLWJGL أو تشغيل Minecraft بعد. لن نعلن أن اللعبة تعمل إلا بعد نجاح اختبارات البناء والإقلاع والتشغيل على العتاد المستهدف.

@@ -9,7 +9,8 @@ for required in \
     'BR2_i386=y' \
     'BR2_x86_pentium4=y' \
     'BR2_LINUX_KERNEL=y' \
-    'BR2_TARGET_ROOTFS_INITRAMFS=y' \
+    'BR2_TARGET_ROOTFS_CPIO=y' \
+    'BR2_TARGET_ROOTFS_CPIO_GZIP=y' \
     'BR2_TARGET_ROOTFS_EXT2=y' \
     'BR2_TARGET_GRUB2=y' \
     'BR2_TARGET_GRUB2_I386_PC=y' \
@@ -19,6 +20,11 @@ for required in \
         exit 1
     fi
 done
+
+if grep -qx 'BR2_TARGET_ROOTFS_INITRAMFS=y' "${DEFCONFIG}"; then
+    echo "Use an external initramfs archive, not an initramfs-linked kernel." >&2
+    exit 1
+fi
 
 for required in \
     'CONFIG_MPENTIUM4=y' \
@@ -36,6 +42,7 @@ for required in \
 done
 
 sh -n "${ROOT_DIR}/board/kix/post-build.sh"
+sh -n "${ROOT_DIR}/board/kix/prepare-image.sh"
 sh -n "${ROOT_DIR}/board/kix/post-image.sh"
 sh -n "${ROOT_DIR}/board/kix/rootfs-overlay/usr/bin/kix-menu"
 sh -n "${ROOT_DIR}/scripts/build.sh"

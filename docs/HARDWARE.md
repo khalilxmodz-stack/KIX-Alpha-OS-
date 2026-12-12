@@ -29,7 +29,7 @@ The target has 2 GiB total RAM. The final Java heap must not consume all of it. 
 - Java VM, native LWJGL libraries, and Minecraft.
 - World/chunk data, textures, audio buffers, and file cache.
 
-The initial Java heap limit will be selected only after measuring the complete game runtime on a 2 GiB test system.
+The active root filesystem is loaded from the compressed CPIO initramfs into RAM at boot. The USB ext4 partition stores the boot files and can later provide persistent game data.
 
 ## Physical test checklist
 
