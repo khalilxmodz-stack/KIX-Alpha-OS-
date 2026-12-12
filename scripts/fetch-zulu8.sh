@@ -7,7 +7,8 @@ if [ "$#" -ne 1 ]; then
 fi
 
 DEST_DIR=$1
-API_URL="https://api.azul.com/metadata/v1/zulu/packages/?java_version=8&os=linux_glibc&arch=i686&java_package_type=jre&javafx_bundled=false&archive_type=tar.gz&release_status=ga&availability_types=CA&latest=true&page=1&page_size=100"
+API_BASE="https://api.azul.com/metadata/v1/zulu/packages"
+API_URL="$API_BASE/?java_version=8&os=linux_glibc&arch=i686&java_package_type=jre&javafx_bundled=false&archive_type=tar.gz&release_status=ga&availability_types=CA&latest=true&page=1&page_size=100"
 
 for command in curl jq tar sha256sum; do
     command -v "$command" >/dev/null 2>&1 || {
@@ -20,32 +21,40 @@ WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT HUP INT TERM
 
 METADATA="$WORK_DIR/zulu-metadata.json"
+DETAILS="$WORK_DIR/zulu-package.json"
 ARCHIVE="$WORK_DIR/zulu-jre.tar.gz"
 EXTRACT_DIR="$WORK_DIR/unpacked"
 
-echo "KIX: asking Azul for the latest GA Java 8 Linux i686 glibc JRE without JavaFX..."
+echo "KIX: asking Azul for the latest GA Java 8 Linux i686 glibc JRE..."
 curl --fail --location --silent --show-error "$API_URL" -o "$METADATA"
 
 PACKAGE=$(jq -cer '
     [
       .[]
       | select(.name | endswith("linux_i686.tar.gz"))
-      | select(.download_url != null and .sha256_hash != null)
+      | select(.package_uuid != null)
     ][0] // empty
 ' "$METADATA") || {
-    echo "KIX: Azul returned no Java 8 i686 glibc JRE tarball." >&2
+    echo "KIX: Azul returned no Java 8 i686 glibc JRE package." >&2
     echo "KIX: available package names from the response:" >&2
     jq -r '.[].name // empty' "$METADATA" 2>/dev/null | head -n 30 >&2 || true
     exit 1
 }
 
-ARCHIVE_NAME=$(printf '%s' "$PACKAGE" | jq -r '.name')
-DOWNLOAD_URL=$(printf '%s' "$PACKAGE" | jq -r '.download_url')
-EXPECTED_SHA256=$(printf '%s' "$PACKAGE" | jq -r '.sha256_hash')
+PACKAGE_UUID=$(printf '%s' "$PACKAGE" | jq -er '.package_uuid')
+ARCHIVE_NAME=$(printf '%s' "$PACKAGE" | jq -er '.name')
+
+echo "KIX: retrieving details for $ARCHIVE_NAME..."
+curl --fail --location --silent --show-error \
+    "$API_BASE/$PACKAGE_UUID" -o "$DETAILS"
+
+DETAILS_OBJECT=$(jq -cer 'if type == "array" then .[0] else . end' "$DETAILS")
+DOWNLOAD_URL=$(printf '%s' "$DETAILS_OBJECT" | jq -er '.download_url')
+EXPECTED_SHA256=$(printf '%s' "$DETAILS_OBJECT" | jq -er '.sha256_hash')
 
 case "$EXPECTED_SHA256" in
     *[!0-9a-fA-F]*|'')
-        echo "KIX: Azul metadata did not return a valid SHA-256 checksum." >&2
+        echo "KIX: Azul package details did not return a valid SHA-256 checksum." >&2
         exit 1
         ;;
 esac
