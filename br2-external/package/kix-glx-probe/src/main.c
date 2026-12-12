@@ -62,6 +62,9 @@ int main(void)
         &window_attributes
     );
 
+    XMapWindow(display, window);
+    XSync(display, False);
+
     GLXContext context = glXCreateContext(display, visual, NULL, True);
     if (context == NULL) {
         fputs("KIX_GLX_ERROR=Could not create a GLX context\n", stderr);

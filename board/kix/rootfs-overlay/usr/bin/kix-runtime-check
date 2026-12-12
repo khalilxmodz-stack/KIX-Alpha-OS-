@@ -4,7 +4,6 @@ set -eu
 JAVA_HOME=/opt/kix/java
 export JAVA_HOME
 export PATH="$JAVA_HOME/bin:/usr/bin:/bin"
-export LD_LIBRARY_PATH="$JAVA_HOME/lib/i386/server:$JAVA_HOME/lib/i386:${LD_LIBRARY_PATH:-}"
 
 JAVA="$JAVA_HOME/bin/java"
 CLASSES=/usr/share/kix/java
@@ -19,6 +18,21 @@ if [ ! -s "$JAVA_HOME/lib/rt.jar" ]; then
     echo "KIX_JAVA_ERROR=Java runtime libraries are incomplete."
     exit 11
 fi
+
+JVM_LIBRARY=$(find "$JAVA_HOME/lib" -name libjvm.so -print -quit)
+if [ -z "$JVM_LIBRARY" ]; then
+    echo "KIX_JAVA_ERROR=libjvm.so was not found."
+    exit 14
+fi
+
+JVM_DIR=$(dirname "$JVM_LIBRARY")
+JLI_LIBRARY=$(find "$JAVA_HOME/lib" -name libjli.so -print -quit)
+JLI_DIR=
+if [ -n "$JLI_LIBRARY" ]; then
+    JLI_DIR=$(dirname "$JLI_LIBRARY")
+fi
+
+export LD_LIBRARY_PATH="$JVM_DIR:$JLI_DIR:$JAVA_HOME/lib/i386:$JAVA_HOME/lib/i386/jli:$NATIVE_DIR:${LD_LIBRARY_PATH:-}"
 
 if [ ! -s "$NATIVE_DIR/libkixjni.so" ]; then
     echo "KIX_JNI_ERROR=32-bit native JNI test library is missing."
