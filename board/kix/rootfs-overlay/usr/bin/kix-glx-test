@@ -1,0 +1,62 @@
+#!/bin/sh
+set -eu
+
+export DISPLAY=${DISPLAY:-:0}
+export LIBGL_ALWAYS_SOFTWARE=1
+export GALLIUM_DRIVER=softpipe
+
+SOCKET=/tmp/.X11-unix/X0
+XORG_LOG=/var/log/kix-xorg.log
+
+if [ ! -S "$SOCKET" ]; then
+    if [ ! -x /usr/bin/Xorg ]; then
+        echo "KIX_GLX_ERROR=Xorg server is missing."
+        exit 20
+    fi
+
+    echo "KIX_GLX_CHECK=starting Xorg on the VESA framebuffer"
+    /usr/bin/Xorg :0 -noreset -nolisten tcp \
+        -config /etc/X11/xorg.conf \
+        -logfile /var/log/Xorg.0.log >"$XORG_LOG" 2>&1 &
+    XORG_PID=$!
+
+    count=0
+    while [ ! -S "$SOCKET" ] && [ "$count" -lt 20 ]; do
+        if ! kill -0 "$XORG_PID" 2>/dev/null; then
+            echo "KIX_GLX_ERROR=Xorg exited before creating its display socket."
+            cat "$XORG_LOG" 2>/dev/null || true
+            exit 21
+        fi
+        sleep 1
+        count=$((count + 1))
+    done
+fi
+
+if [ ! -S "$SOCKET" ]; then
+    echo "KIX_GLX_ERROR=Xorg did not create display :0."
+    cat "$XORG_LOG" 2>/dev/null || true
+    exit 22
+fi
+
+if [ ! -x /usr/bin/kix-glx-probe ]; then
+    echo "KIX_GLX_ERROR=GLX probe executable is missing."
+    exit 23
+fi
+
+echo "KIX_GLX_CHECK=creating OpenGL context"
+RESULT=$(/usr/bin/kix-glx-probe) || {
+    printf '%s\n' "$RESULT"
+    echo "KIX_GLX_CHECK=FAIL"
+    exit 24
+}
+printf '%s\n' "$RESULT"
+
+case "$RESULT" in
+    *KIX_GLX_RENDERER=softpipe*)
+        echo "KIX_GLX_CHECK=PASS (Mesa softpipe software renderer)"
+        ;;
+    *)
+        echo "KIX_GLX_ERROR=GLX worked, but Mesa softpipe was not selected."
+        exit 25
+        ;;
+esac

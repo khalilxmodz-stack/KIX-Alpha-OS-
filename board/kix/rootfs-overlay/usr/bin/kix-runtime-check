@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+
+JAVA_HOME=/opt/kix/java
+export JAVA_HOME
+export PATH="$JAVA_HOME/bin:/usr/bin:/bin"
+export LD_LIBRARY_PATH="$JAVA_HOME/lib/i386/server:$JAVA_HOME/lib/i386:${LD_LIBRARY_PATH:-}"
+
+JAVA="$JAVA_HOME/bin/java"
+CLASSES=/usr/share/kix/java
+NATIVE_DIR=/usr/lib/kix
+
+if [ ! -x "$JAVA" ]; then
+    echo "KIX_JAVA_ERROR=32-bit Java runtime is missing."
+    exit 10
+fi
+
+if [ ! -s "$JAVA_HOME/lib/rt.jar" ]; then
+    echo "KIX_JAVA_ERROR=Java runtime libraries are incomplete."
+    exit 11
+fi
+
+if [ ! -s "$NATIVE_DIR/libkixjni.so" ]; then
+    echo "KIX_JNI_ERROR=32-bit native JNI test library is missing."
+    exit 12
+fi
+
+if [ ! -s "$CLASSES/org/kix/KixNativeProbe.class" ]; then
+    echo "KIX_JAVA_ERROR=JNI probe class is missing."
+    exit 13
+fi
+
+echo "KIX_JAVA_CHECK=starting"
+"$JAVA" -Xms16m -Xmx96m -XX:+UseSerialGC \
+    -Djava.library.path="$NATIVE_DIR" \
+    -cp "$CLASSES" org.kix.KixNativeProbe
+echo "KIX_JAVA_CHECK=PASS"

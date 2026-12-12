@@ -9,6 +9,17 @@ for required in \
     'BR2_i386=y' \
     'BR2_x86_pentium4=y' \
     'BR2_LINUX_KERNEL=y' \
+    'BR2_PACKAGE_EUDEV=y' \
+    'BR2_PACKAGE_XORG7=y' \
+    'BR2_PACKAGE_XSERVER_XORG_SERVER=y' \
+    'BR2_PACKAGE_XSERVER_XORG_SERVER_MODULAR=y' \
+    'BR2_PACKAGE_XDRIVER_XF86_VIDEO_FBDEV=y' \
+    'BR2_PACKAGE_XDRIVER_XF86_INPUT_EVDEV=y' \
+    'BR2_PACKAGE_MESA3D=y' \
+    'BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_SOFTPIPE=y' \
+    'BR2_PACKAGE_MESA3D_OPENGL_GLX=y' \
+    'BR2_PACKAGE_KIX_JNI=y' \
+    'BR2_PACKAGE_KIX_GLX_PROBE=y' \
     'BR2_TARGET_ROOTFS_CPIO=y' \
     'BR2_TARGET_ROOTFS_CPIO_GZIP=y' \
     'BR2_TARGET_ROOTFS_EXT2=y' \
@@ -20,11 +31,6 @@ for required in \
         exit 1
     fi
 done
-
-if grep -qx 'BR2_TARGET_ROOTFS_INITRAMFS=y' "${DEFCONFIG}"; then
-    echo "Use an external initramfs archive, not an initramfs-linked kernel." >&2
-    exit 1
-fi
 
 for required in \
     'CONFIG_MPENTIUM4=y' \
@@ -41,10 +47,20 @@ for required in \
     fi
 done
 
-sh -n "${ROOT_DIR}/board/kix/post-build.sh"
-sh -n "${ROOT_DIR}/board/kix/prepare-image.sh"
-sh -n "${ROOT_DIR}/board/kix/post-image.sh"
-sh -n "${ROOT_DIR}/board/kix/rootfs-overlay/usr/bin/kix-menu"
-sh -n "${ROOT_DIR}/scripts/build.sh"
+for script in \
+    scripts/build.sh \
+    scripts/compile-java-probe.sh \
+    scripts/fetch-zulu8.sh \
+    board/kix/post-build.sh \
+    board/kix/prepare-image.sh \
+    board/kix/post-image.sh \
+    board/kix/rootfs-overlay/usr/bin/kix-menu \
+    board/kix/rootfs-overlay/usr/bin/kix-runtime-check \
+    board/kix/rootfs-overlay/usr/bin/kix-glx-test \
+    board/kix/rootfs-overlay/usr/bin/kix-start-x; do
+    sh -n "${ROOT_DIR}/${script}"
+done
 
+grep -q 'JNI_OnLoad' "${ROOT_DIR}/br2-external/package/kix-jni/src/kixjni.c"
+grep -q 'glXCreateContext' "${ROOT_DIR}/br2-external/package/kix-glx-probe/src/main.c"
 echo "KIX source checks passed."

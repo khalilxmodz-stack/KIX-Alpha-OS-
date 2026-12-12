@@ -12,9 +12,9 @@ permissions:
 
 jobs:
   build:
-    name: Build Pentium 4 USB image
+    name: Build Pentium 4 Java/OpenGL USB image
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
 
     steps:
       - name: Check out KIX Alpha OS
@@ -24,12 +24,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            bc build-essential cpio file gawk git libelf-dev \
-            libncurses-dev libssl-dev patch perl python3 rsync \
-            unzip wget xz-utils qemu-system-x86
+            bc build-essential cpio curl file gawk git jq libelf-dev \
+            libncurses-dev libssl-dev openjdk-21-jdk-headless patch perl \
+            python3 rsync unzip wget xz-utils qemu-system-x86
 
       - name: Validate KIX source
         run: sh scripts/check-source.sh
+
+      - name: Compile Java 8 JNI probe
+        run: sh scripts/compile-java-probe.sh
 
       - name: Fetch Buildroot 2026.11
         run: |
@@ -37,14 +40,26 @@ jobs:
             https://github.com/buildroot/buildroot.git buildroot
           cp -R board/kix buildroot/board/kix
           cp configs/kix_alpha_p4_defconfig buildroot/configs/kix_alpha_p4_defconfig
+          mkdir -p buildroot/board/kix/runtime-overlay/opt/kix
+          ./scripts/fetch-zulu8.sh buildroot/board/kix/runtime-overlay/opt/kix/java
 
       - name: Configure
         run: |
-          make -C buildroot O="$GITHUB_WORKSPACE/output" kix_alpha_p4_defconfig
+          make -C buildroot BR2_EXTERNAL="$GITHUB_WORKSPACE/br2-external" \
+            O="$GITHUB_WORKSPACE/output" kix_alpha_p4_defconfig
 
       - name: Build
         run: |
-          make -C buildroot O="$GITHUB_WORKSPACE/output" -j"$(nproc)"
+          make -C buildroot BR2_EXTERNAL="$GITHUB_WORKSPACE/br2-external" \
+            O="$GITHUB_WORKSPACE/output" -j"$(nproc)"
+
+      - name: Verify target Java and native libraries
+        run: |
+          test -x output/target/opt/kix/java/bin/java
+          test -s output/target/opt/kix/java/lib/rt.jar
+          test -s output/target/usr/lib/kix/libkixjni.so
+          test -x output/target/usr/bin/kix-glx-probe
+          file output/target/opt/kix/java/bin/java output/target/usr/lib/kix/libkixjni.so
 
       - name: Verify USB image
         run: |
@@ -53,36 +68,47 @@ jobs:
           file output/images/kix-alpha-os.img
           ls -lh output/images/kix-alpha-os.img output/images/bzImage output/images/rootfs.cpio.gz output/images/rootfs.ext4
 
-      - name: Smoke test BIOS boot in QEMU
+      - name: Smoke test 32-bit Java and JNI in QEMU
         shell: bash
         run: |
           set +e
-          timeout 45s qemu-system-i386 \
-            -machine pc \
-            -cpu qemu32,+sse2 \
-            -m 2048 \
+          { sleep 12; printf '2\n'; sleep 12; } | timeout 50s qemu-system-i386 \
+            -machine pc -cpu pentium4 -smp 1 -m 2048 \
             -drive file=output/images/kix-alpha-os.img,format=raw,if=ide \
-            -boot c \
-            -nographic \
-            -monitor none \
-            -serial stdio \
-            -no-reboot > qemu-boot.log 2>&1
+            -boot c -display none -vga std -monitor none -serial stdio \
+            -no-reboot > qemu-java.log 2>&1
           qemu_status=$?
           set -e
           if [ "$qemu_status" -ne 0 ] && [ "$qemu_status" -ne 124 ]; then
-            cat qemu-boot.log
+            cat qemu-java.log
             exit "$qemu_status"
           fi
-          if ! grep -q "K I X   A L P H A   O S" qemu-boot.log; then
-            cat qemu-boot.log
-            echo "KIX launcher was not observed on the serial console." >&2
-            exit 1
+          grep -Eq "KIX Java architecture: (x86|i[3-6]86)" qemu-java.log
+          grep -q "KIX JNI bridge OK: native 32-bit library loaded" qemu-java.log
+          grep -q "KIX_JAVA_CHECK=PASS" qemu-java.log
+
+      - name: Smoke test Mesa softpipe GLX in QEMU
+        shell: bash
+        run: |
+          set +e
+          { sleep 12; printf '3\n'; sleep 22; } | timeout 60s qemu-system-i386 \
+            -machine pc -cpu pentium4 -smp 1 -m 2048 \
+            -drive file=output/images/kix-alpha-os.img,format=raw,if=ide \
+            -boot c -display none -vga std -monitor none -serial stdio \
+            -no-reboot > qemu-glx.log 2>&1
+          qemu_status=$?
+          set -e
+          if [ "$qemu_status" -ne 0 ] && [ "$qemu_status" -ne 124 ]; then
+            cat qemu-glx.log
+            exit "$qemu_status"
           fi
+          grep -q "KIX_GLX_RENDERER=softpipe" qemu-glx.log
+          grep -q "KIX_GLX_CHECK=PASS" qemu-glx.log
 
       - name: Upload bootable image
         uses: actions/upload-artifact@v4
         with:
-          name: kix-alpha-os-0.1-x86
+          name: kix-alpha-os-0.2-x86
           path: |
             output/images/kix-alpha-os.img
             output/images/bzImage

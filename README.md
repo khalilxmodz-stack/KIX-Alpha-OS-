@@ -11,59 +11,65 @@ Build a USB-bootable, offline game appliance for very old computers:
 - **Game target:** Minecraft Java Edition Alpha 1.2.6.
 - **CPU target:** Intel Pentium 4, 32-bit x86.
 - **Memory target:** 2 GiB RAM.
-- **Graphics target:** no dedicated GPU; use CPU software rendering where possible.
+- **Graphics target:** no dedicated 3D GPU; render with the CPU where possible.
 - **Boot target:** legacy BIOS from USB.
 - **Network:** intentionally omitted from the product design.
-- **Runtime plan:** a 32-bit Java virtual machine, JNI, the matching legacy LWJGL native libraries, and a software OpenGL implementation.
-- **System base:** a minimal Linux kernel and root filesystem assembled with Buildroot.
+- **Java runtime:** Azul Zulu Community JRE 8, Linux x86 32-bit.
+- **Native interface:** JNI and 32-bit C libraries.
+- **Graphics:** Xorg framebuffer, Mesa OpenGL/GLX, Gallium softpipe software rendering.
+- **System base:** minimal Linux kernel and root filesystem assembled with Buildroot.
 
-The project accepts very low frame rates as an engineering trade-off. Five FPS is an acceptable experiment target, **not a guaranteed performance claim**.
+The project accepts very low frame rates as an engineering trade-off. Five FPS is an experimental target, **not a guaranteed performance claim**.
 
-> **Important graphics limitation:** “No dedicated GPU” is supported as a design goal, but a computer still needs some VGA-compatible display controller or framebuffer to send an image to a monitor. CPU software rendering replaces 3D acceleration; it cannot replace the physical display output hardware.
+> **Important graphics limitation:** “No dedicated 3D GPU” is supported as a design goal, but a computer still needs a VGA-compatible display controller or framebuffer to send an image to a monitor. CPU software rendering replaces 3D acceleration; it cannot replace the physical display output hardware.
 
 ## Current status
 
-**Development milestone 0.1 — boot foundation.**
+**Milestone 0.2 — Java/JNI and software OpenGL integration is in progress.**
 
-This repository prepares the first minimal bootable system:
+Integration code added in this milestone:
 
-- 32-bit x86 Buildroot configuration tuned for Pentium 4.
-- Linux kernel configuration for legacy PC, USB input/storage, audio, and VESA framebuffer.
-- GRUB 2 BIOS MBR boot layout and a raw USB disk image.
-- A compressed CPIO initramfs loaded by GRUB from the USB drive into RAM at boot.
-- An ext4 USB partition containing the kernel, GRUB configuration, and initramfs file.
-- A small KIX text launcher with diagnostics and power controls.
-- GitHub Actions build and QEMU BIOS boot smoke test.
+- Azul Zulu Community Java 8 x86 JRE is fetched during the build and its SHA-256 is verified using the Azul Metadata API.
+- A Buildroot external package cross-compiles a native 32-bit JNI library.
+- A Java 8 test class loads the native library and calls a method implemented in C.
+- Xorg is configured to use the VESA framebuffer and evdev input.
+- Mesa is configured with Gallium softpipe and OpenGL GLX, without LLVM.
+- A GLX test program creates an OpenGL context and reports the renderer.
+- GitHub Actions builds the system and attempts Java/JNI and software-GL tests in QEMU.
 
-**Minecraft is not running in milestone 0.1 yet.** The Java runtime, JNI bridge, LWJGL compatibility, audio integration, and Mesa software OpenGL are later milestones. The repository and CI must not be described as a playable Minecraft OS until those parts have been integrated and tested.
+**This stage is not yet declared complete.** The new source files must pass GitHub Actions, and the runtime must still be tested on a physical Pentium 4 system. Minecraft's original JAR, matching LWJGL native libraries, audio integration and final game launcher are still later work.
 
 ## Planned architecture
 
 ~~~text
-KIX Alpha OS interface / launcher
-              |
-Minecraft Alpha 1.2.6 (original Java game files)
-              |
-32-bit Java runtime
-              |
-JNI + legacy LWJGL native libraries
-              |
-Mesa software OpenGL + audio/input services
-              |
-Minimal KIX userland (loaded into RAM)
-              |
-Linux kernel + BIOS / USB / VGA-compatible hardware
+KIX Alpha OS menu
+       |
+Minecraft Alpha 1.2.6 (user-supplied game files)
+       |
+Zulu Java 8 x86 JRE
+       |
+LWJGL 2 native libraries + JNI
+       |
+Xorg framebuffer + Mesa GLX
+       |
+Mesa Gallium softpipe (CPU software OpenGL)
+       |
+Minimal KIX userland + Linux x86 kernel
+       |
+Legacy BIOS / USB / VGA-compatible display hardware
 ~~~
 
-The launcher and system services will be KIX-specific. Linux is the underlying kernel and hardware layer, not the user-facing desktop.
+The launcher and system services are KIX-specific. Linux is the underlying kernel and hardware layer, not the user-facing desktop.
 
 ## Build
 
-The build is based on the **Buildroot 2026.11** release.
+The build is based on **Buildroot 2026.11** and the KIX Buildroot external tree.
 
 ### Requirements
 
-A Linux build host with Git, GCC/G++, GNU Make, bc, cpio, rsync, unzip, file, wget, patch, python3, perl, libncurses-dev, libssl-dev, libelf-dev, and qemu-system-x86.
+A Linux build host with Git, GCC/G++, GNU Make, bc, cpio, curl, jq, rsync, unzip, file, wget, patch, Python, Perl, libncurses-dev, libssl-dev, libelf-dev, OpenJDK 21 JDK, and qemu-system-x86.
+
+The build downloads the Java runtime from Azul. Minecraft game files are not downloaded or included.
 
 ### Build the USB image
 
@@ -81,35 +87,52 @@ The output image is:
 output/images/kix-alpha-os.img
 ~~~
 
-GitHub Actions also builds the image on pushes to main and publishes it as a workflow artifact when the build and QEMU smoke test pass.
+The build compiles the Java smoke-test class to Java 8 bytecode, fetches and verifies the 32-bit Zulu JRE, configures Buildroot with the external KIX packages, and builds the USB image.
+
+GitHub Actions also runs Java/JNI and Mesa softpipe checks in QEMU. An image artifact is published only if all workflow steps pass.
 
 ### Write to USB
 
 The image is a raw MBR disk image for legacy BIOS. Use a USB imaging tool such as balenaEtcher, or Rufus in DD mode. Writing an image **erases the selected USB drive**. Select the correct USB device and back up its contents first.
 
+## Java and native libraries
+
+The build stages Azul Zulu Community Java 8 for Linux x86 32-bit. Its package filename is pinned and the SHA-256 value is obtained from Azul's Metadata API and checked before extraction. The runtime itself is not committed as a large binary.
+
+The JNI smoke test verifies that:
+
+1. Java starts and reports a 32-bit x86 architecture.
+2. The JVM loads the native shared library.
+3. A Java native method enters the C library and returns a test string.
+
+The JNI headers originate from OpenJDK 8u source files and retain their original copyright and license notices. Azul Zulu and its bundled components retain their respective licenses. See Azul's licensing information at https://docs.azul.com/core/tpls/.
+
+## Software OpenGL
+
+The planned LWJGL window path uses Xorg with the fbdev driver, Mesa OpenGL/GLX and Gallium softpipe. Softpipe performs rendering on the CPU. LLVM is intentionally omitted to avoid llvmpipe's larger compiler dependency on the Pentium 4 target.
+
+The GLX probe creates a context and must report Mesa softpipe. A successful compile by itself does not prove OpenGL works; the QEMU and physical-hardware tests must pass.
+
 ## Hardware notes
 
-- This is a 32-bit BIOS target, not a UEFI-first target.
-- Pentium 4 is selected explicitly in both the Buildroot toolchain and Linux kernel configuration.
-- The first milestone uses the VESA framebuffer for a basic display and software-only console UI.
-- The Minecraft graphics milestone will evaluate Mesa's CPU software rasterizers. A software renderer can be very slow on Pentium 4; no FPS is promised.
-- A 2 GiB machine needs careful memory budgeting. The future launcher will use a conservative Java heap limit and leave memory for the kernel, graphics stack, and game.
-- The core system is loaded from a compressed initramfs into RAM, so root boot does not depend on the USB device being assigned a particular Linux disk name.
+- 32-bit BIOS target; not UEFI-first.
+- Pentium 4 is selected in both the Buildroot toolchain and Linux kernel.
+- The compressed initramfs is loaded from USB into RAM.
+- A 2 GiB machine needs a conservative Java heap, leaving memory for Xorg, Mesa, the kernel, and the game.
+- Software rendering still needs a working VGA-compatible display controller or framebuffer.
 
 See docs/HARDWARE.md and docs/ROADMAP.md.
 
 ## Game files and licensing
 
-Minecraft game JARs, assets, sounds, Java distributions, and third-party native libraries are not bundled in this repository. The user must provide game files they are entitled to use. Each third-party component will retain its own license and notices. KIX Alpha OS is an independent community project and is not affiliated with or endorsed by Mojang or Microsoft.
+Minecraft game JARs, assets, sounds and LWJGL native libraries are not bundled in this repository. The user must provide game files they are entitled to use. Each third-party component retains its own license and notices. KIX Alpha OS is an independent community project and is not affiliated with or endorsed by Mojang or Microsoft.
 
 ## العربية
 
-**KIX Alpha OS هو نظام تشغيل مخصص لغرض واحد: الإقلاع مباشرة إلى Minecraft Java Alpha 1.2.6.**
+**KIX Alpha OS نظام تشغيل مخصص لتشغيل Minecraft Java Alpha 1.2.6 فقط.**
 
-سيستخدم Linux في الخلفية لتشغيل النواة وتعريفات العتاد، لكن المستخدم لن يرى سطح مكتب Linux أو أدواته المعتادة. ستظهر له واجهة KIX خفيفة ومشغل اللعبة فقط.
+يستخدم النظام Linux في الخلفية، لكن المستخدم يتعامل مع واجهة KIX فقط. نستهدف معالج Intel Pentium 4 بمعمارية x86 ‏32-bit وذاكرة RAM بحجم 2GB والإقلاع من USB عبر BIOS Legacy.
 
-نستهدف جهازاً قديماً بمعالج Intel Pentium 4 ‏32-bit وذاكرة RAM بحجم 2GB، مع الإقلاع من USB باستخدام BIOS Legacy. لا نعتمد على بطاقة رسومية منفصلة؛ الهدف هو تنفيذ الرسم ثلاثي الأبعاد على المعالج باستخدام Software Rendering، حتى لو كان الأداء منخفضاً جداً. يجب مع ذلك وجود مخرج عرض VGA أو framebuffer فعلي.
+أضفنا الآن مسار Java 8 ‏32-bit، واختبار JNI بين Java وC، وXorg عبر framebuffer، وMesa GLX مع softpipe للرسم على المعالج دون بطاقة 3D منفصلة. ما زلنا نحتاج نجاح CI واختبار النظام على جهاز Pentium 4 حقيقي قبل اعتبار هذه المرحلة مكتملة.
 
-سيحمّل GRUB النواة وملف initramfs مضغوطاً من USB، ثم يعمل نظام KIX الأساسي من الذاكرة، دون الاعتماد على تسمية القرص مثل /dev/sda.
-
-**الحالة الحالية:** نعمل على أساس الإقلاع الأول. لم يتم دمج Java وJNI وLWJGL أو تشغيل Minecraft بعد. لن نعلن أن اللعبة تعمل إلا بعد نجاح اختبارات البناء والإقلاع والتشغيل على العتاد المستهدف.
+لا يحتوي المستودع على ملفات Minecraft أو مكتبات LWJGL الأصلية. ستتم إضافتها في مرحلة لاحقة بعد التأكد من عمل Java وJNI وOpenGL فعلياً.

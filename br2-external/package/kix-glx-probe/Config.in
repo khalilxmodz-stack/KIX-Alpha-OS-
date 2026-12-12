@@ -1,0 +1,7 @@
+config BR2_PACKAGE_KIX_GLX_PROBE
+	bool "KIX OpenGL/GLX software-renderer probe"
+	depends on BR2_PACKAGE_MESA3D_OPENGL_GLX
+	help
+	  Builds a small GLX program that creates an OpenGL context and prints
+	  the vendor, renderer and OpenGL version. It verifies Mesa software
+	  rendering without a dedicated 3D GPU.

@@ -1,6 +1,6 @@
 # KIX Alpha OS hardware target
 
-## Required target profile
+## Target profile
 
 | Component | Target |
 |---|---|
@@ -8,38 +8,50 @@
 | RAM | 2 GiB |
 | Boot firmware | Legacy BIOS |
 | Boot media | USB mass storage |
-| Display | VGA-compatible output / framebuffer |
-| 3D acceleration | Not required; CPU software rendering is the target |
+| Display path | VGA-compatible controller with VESA framebuffer |
+| 3D acceleration | Not required; render on the CPU |
 | Network | Not required and intentionally omitted |
 
-## Graphics without a dedicated GPU
+## Java runtime
 
-KIX does not require a discrete 3D graphics card. The planned graphics stack will use Mesa software rendering (initially evaluating the Gallium softpipe driver) so that the CPU performs the 3D work.
+KIX stages Azul Zulu Community Java 8 for Linux x86 32-bit. The build script pins the archive filename and retrieves its official SHA-256 value from Azul's Metadata API before downloading and verifying it.
 
-A display controller is still required. The first boot stage uses the VESA framebuffer for console output. A computer with literally no VGA-compatible display device cannot show a picture on a monitor, regardless of whether rendering is done by software.
+Minecraft Alpha 1.2.6 is an old Java game. Java 8 is selected as a later compatible runtime generation; compatibility still needs to be checked with the exact game client and its original LWJGL native libraries.
 
-The software renderer may be extremely slow on a Pentium 4. Five FPS is acceptable as an experimental target, but performance depends on the exact CPU, memory bandwidth, BIOS, display mode, and Mesa/LWJGL compatibility.
+## JNI
+
+The Buildroot external package cross-compiles libkixjni.so for the 32-bit target. A Java 8 classfile loads that shared library and invokes a native method. This tests JVM/native ABI compatibility separately from Minecraft's native libraries.
+
+## Graphics without a dedicated 3D GPU
+
+KIX uses the Linux VESA framebuffer, Xorg's fbdev driver, Mesa GLX and Gallium softpipe. Softpipe is a CPU software OpenGL renderer. LLVM is intentionally omitted, so the project avoids llvmpipe's larger compiler dependency.
+
+A display controller is still required. A computer with literally no VGA-compatible display device cannot show an image on a monitor, regardless of whether rendering is done by software.
+
+The renderer may be extremely slow on Pentium 4. Five FPS is an acceptable experimental target, not a performance guarantee. Performance depends on the exact Pentium 4 model, memory bandwidth, framebuffer resolution, Mesa version, LWJGL version and game settings.
 
 ## Memory budget
 
-The target has 2 GiB total RAM. The final Java heap must not consume all of it. KIX will reserve memory for:
+The target has 2 GiB total RAM. The final Java heap must leave memory for:
 
 - Linux kernel and initramfs services.
-- X11/display and Mesa software rendering.
-- Java VM, native LWJGL libraries, and Minecraft.
-- World/chunk data, textures, audio buffers, and file cache.
+- Xorg and input devices.
+- Mesa software-rendering buffers.
+- Java VM and native LWJGL libraries.
+- Minecraft world/chunk data, textures and audio buffers.
 
-The active root filesystem is loaded from the compressed CPIO initramfs into RAM at boot. The USB ext4 partition stores the boot files and can later provide persistent game data.
+The JNI smoke test uses a small heap. The Minecraft heap limit will be selected only after measuring the combined game, runtime and renderer on a 2 GiB system.
 
 ## Physical test checklist
 
 - [ ] Pentium 4 boots from legacy BIOS USB.
 - [ ] USB keyboard and mouse are detected.
-- [ ] USB mass storage is available.
-- [ ] VESA console is visible at a supported resolution.
-- [ ] Audio device is detected.
-- [ ] 32-bit Java VM starts.
-- [ ] JNI loads 32-bit native libraries.
-- [ ] Mesa software OpenGL creates a context.
+- [ ] VESA framebuffer is available as /dev/fb0.
+- [ ] Xorg starts with the fbdev driver.
+- [ ] Java reports a 32-bit x86 architecture and starts.
+- [ ] JNI loads the 32-bit native library and returns the expected message.
+- [ ] GLX creates an OpenGL context.
+- [ ] OpenGL renderer reports Mesa softpipe.
+- [ ] Audio device is detected and ALSA works.
 - [ ] Minecraft Alpha 1.2.6 reaches the title screen.
-- [ ] A world can be created, saved, and loaded again.
+- [ ] A world can be created, saved and loaded again.

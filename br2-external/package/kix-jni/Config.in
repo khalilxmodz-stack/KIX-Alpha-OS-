@@ -1,0 +1,6 @@
+config BR2_PACKAGE_KIX_JNI
+	bool "KIX JNI smoke bridge"
+	depends on BR2_i386
+	help
+	  Builds a native 32-bit JNI library and installs a Java 8 test class.
+	  This confirms that the embedded JVM can load a native shared library.

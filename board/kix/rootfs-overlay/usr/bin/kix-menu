@@ -1,7 +1,8 @@
 #!/bin/sh
 
-PATH=/bin:/sbin:/usr/bin:/usr/sbin
+PATH=/bin:/sbin:/usr/bin:/usr/sbin:/opt/kix/java/bin
 export PATH
+export JAVA_HOME=/opt/kix/java
 
 print_header() {
     printf '\033[2J\033[H'
@@ -15,14 +16,18 @@ print_header() {
     printf '  K I X   A L P H A   O S\n'
     printf '  ----------------------------------------\n'
     printf '  Minecraft Java Alpha 1.2.6 appliance\n'
-    printf '  Build milestone: 0.1 / boot foundation\n'
+    printf '  Build milestone: 0.2 / Java + JNI + software GL\n'
     printf '\n'
 }
 
-show_status() {
-    printf '\n  Minecraft runtime is not integrated in this build.\n'
-    printf '  Java VM, JNI, LWJGL and software OpenGL are planned next.\n'
-    printf '\n  This screen confirms that the KIX initramfs booted.\n'
+pause_menu() {
+    printf '\n  Press Enter to return to KIX. '
+    read -r ignored
+}
+
+show_game_status() {
+    printf '\n  Minecraft Alpha 1.2.6 game files are not staged yet.\n'
+    printf '  Java 8, JNI and the software OpenGL path are being verified first.\n'
 }
 
 show_diagnostics() {
@@ -35,17 +40,20 @@ show_diagnostics() {
     printf '  CPU: '
     sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n 1
     printf '  Memory: '
-    awk '/^MemTotal:/ { printf "%.0f MiB\\n", $2 / 1024 }' /proc/meminfo 2>/dev/null
-    printf '\n  Press Enter to return. '
-    read -r ignored
+    awk '/^MemTotal:/ { printf "%.0f MiB\n", $2 / 1024 }' /proc/meminfo 2>/dev/null
+    printf '  Java: '
+    /opt/kix/java/bin/java -version 2>&1 | head -n 1 || printf 'not available\n'
+    printf '\n'
 }
 
 while :; do
     print_header
     printf '  [1] Start Minecraft Alpha 1.2.6\n'
-    printf '  [2] System diagnostics\n'
-    printf '  [3] Reboot\n'
-    printf '  [4] Power off\n'
+    printf '  [2] Java + JNI runtime test\n'
+    printf '  [3] OpenGL software-rendering test\n'
+    printf '  [4] System diagnostics\n'
+    printf '  [5] Reboot\n'
+    printf '  [6] Power off\n'
     printf '\n  Select an option: '
 
     if ! read -r choice; then
@@ -53,29 +61,37 @@ while :; do
         continue
     fi
 
-    case "${choice}" in
+    case "$choice" in
         1)
             if [ -x /usr/bin/kix-minecraft ]; then
                 exec /usr/bin/kix-minecraft
             fi
-            show_status
-            printf '  Press Enter to return. '
-            read -r ignored
+            show_game_status
+            pause_menu
             ;;
         2)
-            show_diagnostics
+            /usr/bin/kix-runtime-check
+            pause_menu
             ;;
         3)
+            /usr/bin/kix-glx-test
+            pause_menu
+            ;;
+        4)
+            show_diagnostics
+            pause_menu
+            ;;
+        5)
             sync
             reboot
             ;;
-        4)
+        6)
             sync
             poweroff
             ;;
         *)
-            printf '\n  Unknown option. Press Enter. '
-            read -r ignored
+            printf '\n  Unknown option.\n'
+            pause_menu
             ;;
     esac
 done

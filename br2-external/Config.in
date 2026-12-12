@@ -1,0 +1,2 @@
+source "$BR2_EXTERNAL_KIX_PATH/package/kix-jni/Config.in"
+source "$BR2_EXTERNAL_KIX_PATH/package/kix-glx-probe/Config.in"
