@@ -1,0 +1,90 @@
+name: KIX Alpha OS build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Pentium 4 USB image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out KIX Alpha OS
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc build-essential cpio file gawk git libelf-dev \
+            libncurses-dev libssl-dev patch perl python3 rsync \
+            unzip wget xz-utils qemu-system-x86
+
+      - name: Validate KIX source
+        run: sh scripts/check-source.sh
+
+      - name: Fetch Buildroot 2026.11
+        run: |
+          git clone --depth 1 --branch 2026.11 \
+            https://github.com/buildroot/buildroot.git buildroot
+          cp -R board/kix buildroot/board/kix
+          cp configs/kix_alpha_p4_defconfig buildroot/configs/kix_alpha_p4_defconfig
+
+      - name: Configure
+        run: |
+          make -C buildroot O="$GITHUB_WORKSPACE/output" kix_alpha_p4_defconfig
+
+      - name: Build
+        run: |
+          make -C buildroot O="$GITHUB_WORKSPACE/output" -j"$(nproc)"
+
+      - name: Verify USB image
+        run: |
+          test -s output/images/kix-alpha-os.img
+          file output/images/kix-alpha-os.img
+          ls -lh output/images/kix-alpha-os.img output/images/bzImage output/images/rootfs.ext4
+
+      - name: Smoke test BIOS boot in QEMU
+        shell: bash
+        run: |
+          set +e
+          timeout 45s qemu-system-i386 \
+            -machine pc \
+            -cpu qemu32,+sse2 \
+            -m 2048 \
+            -drive file=output/images/kix-alpha-os.img,format=raw,if=ide \
+            -boot c \
+            -nographic \
+            -monitor none \
+            -serial stdio \
+            -no-reboot > qemu-boot.log 2>&1
+          qemu_status=$?
+          set -e
+          if [ "$qemu_status" -ne 0 ] && [ "$qemu_status" -ne 124 ]; then
+            cat qemu-boot.log
+            exit "$qemu_status"
+          fi
+          if ! grep -q "K I X   A L P H A   O S" qemu-boot.log; then
+            cat qemu-boot.log
+            echo "KIX launcher was not observed on the serial console." >&2
+            exit 1
+          fi
+
+      - name: Upload bootable image
+        uses: actions/upload-artifact@v4
+        with:
+          name: kix-alpha-os-0.1-x86
+          path: |
+            output/images/kix-alpha-os.img
+            output/images/bzImage
+            output/images/rootfs.ext4
+          if-no-files-found: error
+          retention-days: 14

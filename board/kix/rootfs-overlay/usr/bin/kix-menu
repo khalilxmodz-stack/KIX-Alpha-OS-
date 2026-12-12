@@ -1,0 +1,81 @@
+#!/bin/sh
+
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+
+print_header() {
+    printf '\033[2J\033[H'
+    printf '\n'
+    printf '  KKK   KKK  III  X   X\n'
+    printf '  KKK  KKK    I    X X\n'
+    printf '  KKKKKK      I     X\n'
+    printf '  KKK  KKK    I    X X\n'
+    printf '  KKK   KKK  III  X   X\n'
+    printf '\n'
+    printf '  K I X   A L P H A   O S\n'
+    printf '  ----------------------------------------\n'
+    printf '  Minecraft Java Alpha 1.2.6 appliance\n'
+    printf '  Build milestone: 0.1 / boot foundation\n'
+    printf '\n'
+}
+
+show_status() {
+    printf '\n  Minecraft runtime is not integrated in this build.\n'
+    printf '  Java VM, JNI, LWJGL and software OpenGL are planned next.\n'
+    printf '\n  This screen confirms that the KIX initramfs booted.\n'
+}
+
+show_diagnostics() {
+    printf '\n  SYSTEM DIAGNOSTICS\n'
+    printf '  ------------------\n'
+    printf '  Kernel: '
+    uname -r 2>/dev/null || printf 'unknown\n'
+    printf '  Architecture: '
+    uname -m 2>/dev/null || printf 'unknown\n'
+    printf '  CPU: '
+    sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n 1
+    printf '  Memory: '
+    awk '/^MemTotal:/ { printf "%.0f MiB\\n", $2 / 1024 }' /proc/meminfo 2>/dev/null
+    printf '\n  Press Enter to return. '
+    read -r ignored
+}
+
+while :; do
+    print_header
+    printf '  [1] Start Minecraft Alpha 1.2.6\n'
+    printf '  [2] System diagnostics\n'
+    printf '  [3] Reboot\n'
+    printf '  [4] Power off\n'
+    printf '\n  Select an option: '
+
+    if ! read -r choice; then
+        sleep 2
+        continue
+    fi
+
+    case "${choice}" in
+        1)
+            if [ -x /usr/bin/kix-minecraft ]; then
+                exec /usr/bin/kix-minecraft
+            fi
+            show_status
+            printf '  Press Enter to return. '
+            read -r ignored
+            ;;
+        2)
+            show_diagnostics
+            ;;
+        3)
+            sync
+            reboot
+            ;;
+        4)
+            sync
+            poweroff
+            ;;
+        *)
+            printf '\n  Unknown option. Press Enter. '
+            read -r ignored
+            ;;
+    esac
+done

@@ -1,0 +1,7 @@
+.buildroot/
+buildroot/
+output/
+dl/
+*.iso
+*.img
+.config

@@ -1,0 +1,6 @@
+NAME="KIX Alpha OS"
+PRETTY_NAME="KIX Alpha OS 0.1"
+ID=kix-alpha
+VERSION="0.1"
+VERSION_ID="0.1"
+VERSION_CODENAME=boot-foundation
