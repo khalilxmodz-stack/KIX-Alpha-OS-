@@ -7,7 +7,7 @@ if [ "$#" -ne 1 ]; then
 fi
 
 DEST_DIR=$1
-API_URL="https://api.azul.com/metadata/v1/zulu/packages/?java_version=8&os=linux_glibc&arch=i686&java_package_type=jre&archive_type=tar.gz&release_status=ga&availability_types=CA&latest=true&page=1&page_size=100"
+API_URL="https://api.azul.com/metadata/v1/zulu/packages/?java_version=8&os=linux_glibc&arch=i686&java_package_type=jre&javafx_bundled=false&archive_type=tar.gz&release_status=ga&availability_types=CA&latest=true&page=1&page_size=100"
 
 for command in curl jq tar sha256sum; do
     command -v "$command" >/dev/null 2>&1 || {
@@ -23,7 +23,7 @@ METADATA="$WORK_DIR/zulu-metadata.json"
 ARCHIVE="$WORK_DIR/zulu-jre.tar.gz"
 EXTRACT_DIR="$WORK_DIR/unpacked"
 
-echo "KIX: asking Azul for the latest GA Java 8 Linux i686 glibc JRE..."
+echo "KIX: asking Azul for the latest GA Java 8 Linux i686 glibc JRE without JavaFX..."
 curl --fail --location --silent --show-error "$API_URL" -o "$METADATA"
 
 PACKAGE=$(jq -cer '
