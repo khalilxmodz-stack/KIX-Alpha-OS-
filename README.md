@@ -13,7 +13,7 @@ Build a USB-bootable, offline game appliance for very old computers:
 - **Memory target:** 2 GiB RAM.
 - **Graphics target:** no dedicated 3D GPU; render with the CPU where possible.
 - **Boot target:** legacy BIOS from USB.
-- **Network:** intentionally omitted from the product design.
+- **Network:** no external network interfaces or TCP/IP services; local UNIX sockets remain enabled for X11/GLX IPC.
 - **Java runtime:** Azul Zulu Community JRE 8, Linux i686 / 32-bit glibc.
 - **Native interface:** JNI and 32-bit C libraries.
 - **Graphics:** Xorg framebuffer, Mesa OpenGL/GLX, Gallium softpipe software rendering.
@@ -59,7 +59,7 @@ Minimal KIX userland + Linux x86 kernel
 Legacy BIOS / USB / VGA-compatible display hardware
 ~~~
 
-The launcher and system services are KIX-specific. Linux is the underlying kernel and hardware layer, not the user-facing desktop.
+The launcher and system services are KIX-specific. Linux is the underlying kernel and hardware layer, not the user-facing desktop. The kernel keeps AF_UNIX sockets for local X11 communication, but does not enable the IP networking stack or network-device drivers.
 
 ## Build
 

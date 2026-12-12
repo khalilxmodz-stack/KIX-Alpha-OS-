@@ -40,7 +40,10 @@ for required in \
     'CONFIG_FB_VESA=y' \
     'CONFIG_VGA_CONSOLE=y' \
     'CONFIG_BLK_DEV_SD=y' \
-    '# CONFIG_NET is not set'; do
+    'CONFIG_NET=y' \
+    'CONFIG_UNIX=y' \
+    '# CONFIG_INET is not set' \
+    '# CONFIG_PACKET is not set'; do
     if ! grep -qx "${required}" "${KERNEL_CONFIG}"; then
         echo "Missing kernel option: ${required}" >&2
         exit 1

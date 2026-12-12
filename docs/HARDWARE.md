@@ -10,7 +10,7 @@
 | Boot media | USB mass storage |
 | Display path | VGA-compatible controller with VESA framebuffer |
 | 3D acceleration | Not required; render on the CPU |
-| Network | Not required and intentionally omitted |
+| Network | External networking omitted; local AF_UNIX sockets enabled for X11/GLX |
 
 ## Java runtime
 
@@ -26,7 +26,7 @@ The Buildroot external package cross-compiles libkixjni.so for the 32-bit target
 
 KIX uses the Linux VESA framebuffer, Xorg's fbdev driver, Mesa GLX and Gallium softpipe. Softpipe is a CPU software OpenGL renderer. LLVM is intentionally omitted, so the project avoids llvmpipe's larger compiler dependency.
 
-A display controller is still required. A computer with literally no VGA-compatible display device cannot show an image on a monitor, regardless of whether rendering is done by software.
+A display controller is still required. A computer with literally no VGA-compatible display device cannot show an image on a monitor, regardless of whether rendering is done by software. The kernel retains only the local UNIX-domain socket layer needed by X11; IP networking and network-device drivers are not enabled.
 
 The renderer may be extremely slow on Pentium 4. Five FPS is an acceptable experimental target, not a performance guarantee. Performance depends on the exact Pentium 4 model, memory bandwidth, framebuffer resolution, Mesa version, LWJGL version and game settings.
 
