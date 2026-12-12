@@ -17,14 +17,6 @@ jobs:
     timeout-minutes: 120
 
     steps:
-      - name: Set up swap for Buildroot
-        run: |
-          sudo fallocate -l 4G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
-          free -h
-
       - name: Check out KIX Alpha OS
         uses: actions/checkout@v4
 
