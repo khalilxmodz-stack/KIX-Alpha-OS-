@@ -3,18 +3,25 @@ name: KIX Alpha OS build
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
+
+# A new main-branch commit replaces an older in-flight image build.
+concurrency:
+  group: kix-alpha-os-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
+
+env:
+  BR2_CCACHE_DIR: ${{ github.workspace }}/.buildroot-ccache
+  BR2_DL_DIR: ${{ github.workspace }}/.buildroot-dl
 
 jobs:
   build:
     name: Build Pentium 4 Java/OpenGL USB image
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 90
 
     steps:
       - name: Check out KIX Alpha OS
@@ -40,8 +47,47 @@ jobs:
             https://github.com/buildroot/buildroot.git buildroot
           cp -R board/kix buildroot/board/kix
           cp configs/kix_alpha_p4_defconfig buildroot/configs/kix_alpha_p4_defconfig
+          mkdir -p .buildroot-dl .buildroot-ccache
           mkdir -p buildroot/board/kix/runtime-overlay/opt/kix
-          ./scripts/fetch-zulu8.sh buildroot/board/kix/runtime-overlay/opt/kix/java
+
+      - name: Restore Buildroot download cache
+        id: dl-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .buildroot-dl
+          key: kix-dl-${{ runner.os }}-buildroot-2026.11
+
+      - name: Restore compiler cache
+        id: ccache-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .buildroot-ccache
+          key: kix-ccache-${{ runner.os }}-buildroot-2026.11-${{ hashFiles('configs/kix_alpha_p4_defconfig', 'board/kix/linux.config') }}
+          restore-keys: |
+            kix-ccache-${{ runner.os }}-buildroot-2026.11-
+
+      - name: Restore 32-bit Java 8 runtime
+        id: zulu-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: buildroot/board/kix/runtime-overlay/opt/kix/java
+          key: kix-zulu8-i686-jre-8u514-v1
+
+      - name: Prepare verified Java runtime
+        run: |
+          JAVA_DIR=buildroot/board/kix/runtime-overlay/opt/kix/java
+          if [ ! -x "$JAVA_DIR/bin/java" ] || [ ! -s "$JAVA_DIR/lib/rt.jar" ]; then
+            ./scripts/fetch-zulu8.sh "$JAVA_DIR"
+          else
+            echo "KIX: restored verified Zulu Java 8 runtime from cache."
+          fi
+
+      - name: Save Java runtime cache
+        if: steps.zulu-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: buildroot/board/kix/runtime-overlay/opt/kix/java
+          key: kix-zulu8-i686-jre-8u514-v1
 
       - name: Configure
         run: |
@@ -52,6 +98,20 @@ jobs:
         run: |
           make -C buildroot BR2_EXTERNAL="$GITHUB_WORKSPACE/br2-external" \
             O="$GITHUB_WORKSPACE/output" -j"$(nproc)"
+
+      - name: Save Buildroot download cache
+        if: success() && steps.dl-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .buildroot-dl
+          key: kix-dl-${{ runner.os }}-buildroot-2026.11
+
+      - name: Save compiler cache
+        if: success() && steps.ccache-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .buildroot-ccache
+          key: kix-ccache-${{ runner.os }}-buildroot-2026.11-${{ hashFiles('configs/kix_alpha_p4_defconfig', 'board/kix/linux.config') }}
 
       - name: Verify target Java and native libraries
         run: |
@@ -66,53 +126,42 @@ jobs:
           test -s output/images/kix-alpha-os.img
           test -s output/images/rootfs.cpio.gz
           file output/images/kix-alpha-os.img
-          ls -lh output/images/kix-alpha-os.img output/images/bzImage output/images/rootfs.cpio.gz output/images/rootfs.ext4
+          ls -lh output/images/kix-alpha-os.img
 
-      - name: Smoke test 32-bit Java and JNI in QEMU
+      - name: Smoke test Java, JNI and Mesa softpipe in one QEMU boot
         shell: bash
         run: |
-          set +e
-          { sleep 12; printf '2\n'; sleep 12; } | timeout 50s qemu-system-i386 \
+          set -o pipefail
+          {
+            sleep 12
+            printf '2\n'
+            sleep 10
+            printf '\n3\n'
+            sleep 22
+            printf '\n'
+            sleep 3
+          } | timeout 60s qemu-system-i386 \
             -machine pc -cpu pentium4 -smp 1 -m 2048 \
             -drive file=output/images/kix-alpha-os.img,format=raw,if=ide \
             -boot c -display none -vga std -monitor none -serial stdio \
-            -no-reboot > qemu-java.log 2>&1
-          qemu_status=$?
-          set -e
+            -no-reboot > qemu-smoke.log 2>&1 || qemu_status=$?
+
+          qemu_status=${qemu_status:-0}
           if [ "$qemu_status" -ne 0 ] && [ "$qemu_status" -ne 124 ]; then
-            cat qemu-java.log
+            cat qemu-smoke.log
             exit "$qemu_status"
           fi
-          grep -Eq "KIX Java architecture: (x86|i[3-6]86)" qemu-java.log
-          grep -q "KIX JNI bridge OK: native 32-bit library loaded" qemu-java.log
-          grep -q "KIX_JAVA_CHECK=PASS" qemu-java.log
 
-      - name: Smoke test Mesa softpipe GLX in QEMU
-        shell: bash
-        run: |
-          set +e
-          { sleep 12; printf '3\n'; sleep 22; } | timeout 60s qemu-system-i386 \
-            -machine pc -cpu pentium4 -smp 1 -m 2048 \
-            -drive file=output/images/kix-alpha-os.img,format=raw,if=ide \
-            -boot c -display none -vga std -monitor none -serial stdio \
-            -no-reboot > qemu-glx.log 2>&1
-          qemu_status=$?
-          set -e
-          if [ "$qemu_status" -ne 0 ] && [ "$qemu_status" -ne 124 ]; then
-            cat qemu-glx.log
-            exit "$qemu_status"
-          fi
-          grep -q "KIX_GLX_RENDERER=softpipe" qemu-glx.log
-          grep -q "KIX_GLX_CHECK=PASS" qemu-glx.log
+          grep -Eq "KIX Java architecture: (x86|i[3-6]86)" qemu-smoke.log
+          grep -q "KIX JNI bridge OK: native 32-bit library loaded" qemu-smoke.log
+          grep -q "KIX_JAVA_CHECK=PASS" qemu-smoke.log
+          grep -q "KIX_GLX_RENDERER=softpipe" qemu-smoke.log
+          grep -q "KIX_GLX_CHECK=PASS" qemu-smoke.log
 
-      - name: Upload bootable image
+      - name: Upload bootable USB image
         uses: actions/upload-artifact@v4
         with:
           name: kix-alpha-os-0.2-x86
-          path: |
-            output/images/kix-alpha-os.img
-            output/images/bzImage
-            output/images/rootfs.cpio.gz
-            output/images/rootfs.ext4
+          path: output/images/kix-alpha-os.img
           if-no-files-found: error
           retention-days: 14

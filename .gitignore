@@ -1,4 +1,7 @@
 .buildroot/
+.buildroot-ccache/
+.buildroot-dl/
+.kix-runtime/
 buildroot/
 output/
 dl/

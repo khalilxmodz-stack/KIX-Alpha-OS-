@@ -8,6 +8,8 @@ KERNEL_CONFIG="${ROOT_DIR}/board/kix/linux.config"
 for required in \
     'BR2_i386=y' \
     'BR2_x86_pentium4=y' \
+    'BR2_CCACHE=y' \
+    'BR2_CCACHE_USE_BASEDIR=y' \
     'BR2_LINUX_KERNEL=y' \
     'BR2_PACKAGE_EUDEV=y' \
     'BR2_PACKAGE_XORG7=y' \
@@ -66,4 +68,7 @@ done
 
 grep -q 'JNI_OnLoad' "${ROOT_DIR}/br2-external/package/kix-jni/src/kixjni.c"
 grep -q 'glXCreateContext' "${ROOT_DIR}/br2-external/package/kix-glx-probe/src/main.c"
+grep -q 'kix-zulu8-i686-jre-8u514-v1' "${ROOT_DIR}/.github/workflows/build.yml"
+grep -q 'actions/cache/restore@v4' "${ROOT_DIR}/.github/workflows/build.yml"
+grep -q 'concurrency:' "${ROOT_DIR}/.github/workflows/build.yml"
 echo "KIX source checks passed."

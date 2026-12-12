@@ -61,15 +61,15 @@ Legacy BIOS / USB / VGA-compatible display hardware
 
 The launcher and system services are KIX-specific. Linux is the underlying kernel and hardware layer, not the user-facing desktop. The kernel keeps AF_UNIX sockets for local X11 communication, but does not enable the IP networking stack or network-device drivers.
 
-## Build
+## Fast, cached build
 
-The build is based on **Buildroot 2026.11** and the KIX Buildroot external tree.
+The build is based on **Buildroot 2026.11** and the KIX Buildroot external tree. GitHub Actions caches Buildroot downloads, compiler outputs and the verified Java 8 runtime. Java/JNI and OpenGL checks run in one QEMU boot, only the bootable image is uploaded, and a new push cancels an older build on the same branch. The first clean build still compiles the full toolchain, Linux, Xorg and Mesa; later builds reuse the caches and should be noticeably faster. The exact duration depends on how much code and configuration changed.
 
 ### Requirements
 
 A Linux build host with Git, GCC/G++, GNU Make, bc, cpio, curl, jq, rsync, unzip, file, wget, patch, Python, Perl, libncurses-dev, libssl-dev, libelf-dev, OpenJDK 21 JDK, and qemu-system-x86.
 
-The build downloads the Java runtime from Azul. Minecraft game files are not downloaded or included.
+The build downloads the pinned Azul Zulu Java 8u514 x86 runtime only when it is not already cached. Minecraft game files are not downloaded or included.
 
 ### Build the USB image
 
@@ -89,7 +89,7 @@ output/images/kix-alpha-os.img
 
 The build compiles the Java smoke-test class to Java 8 bytecode, fetches and verifies the 32-bit Zulu JRE, configures Buildroot with the external KIX packages, and builds the USB image.
 
-GitHub Actions also runs Java/JNI and Mesa softpipe checks in QEMU. An image artifact is published only if all workflow steps pass.
+GitHub Actions runs Java/JNI and Mesa softpipe checks during one QEMU boot. An image artifact is published only if all workflow steps pass.
 
 ### Write to USB
 
