@@ -63,7 +63,7 @@ The launcher and system services are KIX-specific. Linux is the underlying kerne
 
 ## Fast, cached build
 
-The build is based on **Buildroot 2026.11** and the KIX Buildroot external tree. GitHub Actions caches Buildroot downloads, compiler outputs and the verified Java 8 runtime. Java/JNI and OpenGL checks run in one QEMU boot, only the bootable image is uploaded, and a new push cancels an older build on the same branch. The first clean build still compiles the full toolchain, Linux, Xorg and Mesa; later builds reuse the caches and should be noticeably faster. The exact duration depends on how much code and configuration changed.
+The build is based on **Buildroot 2026.11** and the KIX Buildroot external tree. It uses Bootlin's prebuilt x86-i686 glibc toolchain instead of compiling GCC and glibc from source, and GitHub Actions caches Buildroot downloads, compiler outputs and the verified Java 8 runtime. Java/JNI and OpenGL checks run in one QEMU boot, only the bootable image is uploaded, and a new push cancels an older build on the same branch. The first clean build still compiles the full toolchain, Linux, Xorg and Mesa; later builds reuse the caches and should be noticeably faster. The exact duration depends on how much code and configuration changed.
 
 ### Requirements
 
